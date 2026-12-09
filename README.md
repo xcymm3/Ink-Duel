@@ -1,5 +1,7 @@
 # 墨刃 · Ink Duel
 
+[在线游玩 · GitHub Pages](https://xcymm3.github.io/Ink-Duel/)
+
 React Native / Expo 开发的横版武士刀对决小游戏。PC 使用浏览器，手机可用触屏浏览器或兼容 Expo SDK 54 的原生运行环境。
 
 ## 战前整备
