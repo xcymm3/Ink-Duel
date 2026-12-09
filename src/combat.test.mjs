@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createDuel, cancelInput, pressAttack, releaseAttack, parry, step, RULES, EXECUTION } from './combat.mjs';
+import { createDuel, cancelInput, pressAttack, releaseAttack, parry, step, attack, crouch, RULES, EXECUTION } from './combat.mjs';
 
 function advance(game, seconds) {
   for(let i=0;i<Math.round(seconds/RULES.step);i++) step(game,RULES.step,()=>0.5,false);
@@ -11,6 +11,60 @@ function close(gap=75) {
   return game;
 }
 function tap(f) {pressAttack(f);releaseAttack(f);}
+
+function duelWith(weapon,gap,hpPercent=100) {
+  const game=createDuel({playerWeapon:weapon,enemyWeapon:'katana',hpPercent});
+  game.fighters[1].x=game.fighters[0].x+gap;
+  return game;
+}
+function chargedAttack(game,seconds=RULES.charge) {
+  const f=game.fighters[0];
+  pressAttack(f);advance(game,seconds);releaseAttack(f);
+}
+
+test('血量倍率按玩家选值建立生命上限，对手固定 100',()=>{
+  for(const n of [10,37,100,999,1000]){
+    const [a,b]=duelWith('spear',100,n).fighters;
+    assert.equal(a.maxHp,n);assert.equal(a.hp,n);
+    assert.equal(b.maxHp,100);assert.equal(b.weapon,'katana');
+  }
+});
+test('长剑剑气逐帧飞行，中距离命中，极限外落空，蹲避后继续飞行',()=>{
+  for(const [gap,duck,hp] of [[240,false,86],[340,false,86],[341,false,100],[150,true,100]]){
+    const g=duelWith('sword',gap),[,enemy]=g.fighters;
+    chargedAttack(g);crouch(enemy,duck);advance(g,.1);
+    assert.equal(enemy.hp,100);assert.equal(g.projectiles.length,1);
+    advance(g,.7);assert.equal(enemy.hp,hp);assert.equal(g.projectiles.length,0);
+  }
+});
+test('剑气振刀后实际飞回，反伤后可以主动接处决或放弃',()=>{
+  for(const follow of [true,false]){
+    const g=duelWith('sword',180),[a,b]=g.fighters;
+    chargedAttack(g);advance(g,.2);parry(b);advance(g,.17);
+    assert.equal(g.projectiles[0]?.reflected,true);
+    assert.equal(a.hp,100);assert.equal(b.hp,100);
+    advance(g,.4);assert.equal(a.hp,86);assert.equal(g.followup.actor,1);
+    if(follow){
+      attack(g,1);assert.equal(g.execution.actor,1);
+      advance(g,EXECUTION.launch+RULES.step);assert.equal(a.hp,52);
+    } else {
+      advance(g,.8);attack(g,1);assert.equal(g.execution,null);assert.equal(a.hp,86);
+    }
+  }
+});
+test('长枪在两个节点切换，首段横扫及二段连扫逐击结算',()=>{
+  for(const [seconds,tier,damage] of [[.1,0,[]],[.2,1,[14]],[1.2,1,[14]],[2.4-RULES.step,1,[14]],[2.4,2,[8,8,8,12]]]){
+    const g=duelWith('spear',143),[a,b]=g.fighters;
+    chargedAttack(g,seconds);assert.equal(a.tier,tier);
+    advance(g,RULES.heavyWindup);
+    let hp=100;
+    for(const [i,n] of damage.entries()){
+      if(i)advance(g,RULES.waveInterval);
+      hp-=n;assert.equal(b.hp,hp);
+    }
+    assert.equal(b.mode,tier?'air':'idle');advance(g,.6);assert.equal(b.hp,hp);
+  }
+});
 
 test('无输入时对手靠近并贴身，静止角色保持原位',()=>{
   for(const stationary of [0,1]){

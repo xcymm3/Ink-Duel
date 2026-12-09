@@ -3,28 +3,37 @@ import { Image, Platform, Pressable, ScrollView, StatusBar, StyleSheet, Text, Vi
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { Actors, Blades } from './src/Artwork';
 import { Button, Guide, Health, TouchPad } from './src/Panel';
-import { cancelInput, createDuel, parry, pressAttack, releaseAttack, RULES, step } from './src/combat.mjs';
+import { attack, cancelInput, createDuel, crouch, parry, releaseAttack, RULES, step, WEAPONS } from './src/combat.mjs';
+import { Loadout } from './src/Loadout';
 import { useControls, useTouchControls } from './src/input';
 import { c, mono, serif } from './src/theme';
 
 const titles = {menu:'墨 刃', pause:'暂 歇', win:'胜 出', lose:'惜 败', draw:'平 手'};
 const subtitles = {menu:'I N K   D U E L',pause:'P A U S E D',win:'V I C T O R Y',lose:'D E F E A T',draw:'D R A W'};
-const messages = {third:'三连击 · 挑飞', heavy:'蓄力斩', counter:'振刀 · 处决'};
+const messages = {third:'三连击 · 挑飞', counter:'振刀 · 处决', sword:'流光剑气', reflect:'振刀 · 剑气反弹', returned:'剑气反噬'};
 
 function Arena({ width, height, compact, short, touch }) {
   const duel = useRef(null);
   if (duel.current === null) duel.current = createDuel();
   const [mode, setMode] = useState('menu');
+  const [loadout,setLoadout]=useState({playerWeapon:'katana',enemyWeapon:'random',hpPercent:100});
   const live = useRef(mode);
   const [, paint] = useReducer(n=>n+1,0);
   const change = useCallback(next => { live.current=next; setMode(next); }, []);
-  const start = () => { duel.current=createDuel(); change('play'); };
+  const start = settings => {
+    const ids=Object.keys(WEAPONS);
+    const enemyWeapon=settings.enemyWeapon==='random'?ids[Math.floor(Math.random()*ids.length)]:settings.enemyWeapon;
+    duel.current=createDuel({...settings,enemyWeapon});
+    setLoadout(settings);
+    change('play');
+  };
   const api = useMemo(()=>{
     const player = () => duel.current.fighters[0];
     const canAct = () => live.current === 'play' && !duel.current.execution;
     return {
       move: n=>{ if(canAct()) player().move=n; },
-      press: ()=>{ if(canAct()) pressAttack(player()); },
+      press: ()=>{ if(canAct()) attack(duel.current,0); },
+      crouch: down=>{ if(canAct()) crouch(player(),down); },
       release: ()=>{ if(canAct()) releaseAttack(player()); },
       parry: ()=>{ if(canAct()) parry(player()); },
       cancel: ()=>cancelInput(player()),
@@ -54,8 +63,10 @@ function Arena({ width, height, compact, short, touch }) {
   const play=mode==='play';
   const secondary=mode!=='menu' && !play;
   const impact=g.impact;
-  const message=g.execution ? messages.counter : impact && g.time-impact.time<0.65 ? messages[impact.kind] : '';
+  const message=g.execution ? messages.counter : g.followup?.actor===0 ? '按攻击接处决' :
+    impact && g.time-impact.time<0.65 ? impact.label || messages[impact.kind] : '';
   const resetMenu=()=>{duel.current=createDuel();change('menu');};
+  if(mode==='loadout') return <View style={s.frame}><Loadout initial={loadout} onStart={start} onBack={resetMenu}/></View>;
   return <>
     <View style={s.frame}>
       <View nativeID="duel-field" style={[s.stage,{height}]} collapsable={false}>
@@ -64,9 +75,9 @@ function Arena({ width, height, compact, short, touch }) {
           <Actors duel={g} width={width-2} height={height} menu={mode==='menu'}/>
         </View>
         <View pointerEvents="none" style={[s.hud,{top:compact?12:19,left:compact?12:23,right:compact?12:23}]}>
-          <Health hp={g.fighters[0].hp} compact={compact}/>
+          <Health fighter={g.fighters[0]} compact={compact}/>
           <Text style={s.versus}>决</Text>
-          <Health hp={g.fighters[1].hp} cpu compact={compact}/>
+          <Health fighter={g.fighters[1]} cpu compact={compact}/>
         </View>
         {!play && <View style={[s.menu,{top:short?'20%':'24%'}]} pointerEvents="box-none">
           <View style={s.titleRow}>
@@ -75,8 +86,8 @@ function Arena({ width, height, compact, short, touch }) {
           </View>
           <Text style={s.subtitle}>{subtitles[mode]}</Text>
           <View style={[s.actions,{marginTop:short?7:compact?12:18}]}>
-            <Button onPress={mode==='pause'?()=>change('play'):start} label={mode==='menu'?'开始对决':mode==='pause'?'继续对决':'再战一局'}>
-              {mode==='menu'?'开始对决':mode==='pause'?'继续对决':'再战一局'}  ›
+            <Button onPress={()=>change(mode==='pause'?'play':'loadout')} label={mode==='menu'?'选择兵器':mode==='pause'?'继续对决':'再战一局'}>
+              {mode==='menu'?'选择兵器':mode==='pause'?'继续对决':'再战一局'}  ›
             </Button>
             {secondary && <Pressable accessibilityRole="button" onPress={resetMenu} style={s.back}>
               <Text style={s.backText}>返回菜单</Text>

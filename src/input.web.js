@@ -21,7 +21,7 @@ export function useControls(mode, api) {
     let mouseHeld = false;
     function key(e, down) {
       if (down && (e.ctrlKey || e.metaKey || e.altKey)) return;
-      if (!['KeyA','KeyD','KeyJ','KeyK','Escape'].includes(e.code)) return;
+      if (!['KeyA','KeyD','KeyS','KeyJ','KeyK','Escape'].includes(e.code)) return;
       if (!down && !keys.has(e.code)) return;
       e.preventDefault();
       if (down && e.repeat) return;
@@ -29,6 +29,7 @@ export function useControls(mode, api) {
       else keys.delete(e.code);
       if (e.code === 'KeyA' || e.code === 'KeyD') api.move(Number(keys.has('KeyD')) - Number(keys.has('KeyA')));
       if (e.code === 'KeyJ') down ? api.press() : api.release();
+      if (e.code === 'KeyS') api.crouch(down);
       if (e.code === 'KeyK' && down) api.parry();
       if (e.code === 'Escape' && down) api.pause();
     }
