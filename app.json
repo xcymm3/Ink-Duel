@@ -1,0 +1,1 @@
+{"expo":{"name":"墨刃 · Ink Duel","slug":"ink-duel","version":"1.0.0","orientation":"default","platforms":["web","android","ios"],"web":{"bundler":"metro"},"android":{"package":"com.inkduel.game"},"ios":{"bundleIdentifier":"com.inkduel.game"}}}
